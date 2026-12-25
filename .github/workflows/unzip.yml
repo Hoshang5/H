@@ -1,0 +1,34 @@
+name: unzip
+on:
+  push:
+    paths: ['**.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip into the repository
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do
+            tmp=$(mktemp -d)
+            unzip -oq "$z" -d "$tmp"
+            src="$tmp"
+            [ -d "$tmp/seenjeem" ] && src="$tmp/seenjeem"
+            cp -a "$src"/. .
+            rm "$z"
+          done
+      - name: Save the files
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git diff --cached --quiet || { git commit -m "unzip"; git push; }
+      - name: Update the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
